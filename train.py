@@ -85,20 +85,20 @@ def train(train_list,
     w_str = random.randint(0, w-image_size-1)
 
     # 从完整训练图中裁取 patch 作为本次 epoch 的训练样本
-    train_lr  = train_ref[:, :, h_str:h_str+image_size, w_str:w_str+image_size]  # [1, 103, 128, 128]
-    train_ref = train_ref[:, :, h_str:h_str+image_size, w_str:w_str+image_size]  # [1, 103, 128, 128]
+    train_ref_patch = train_ref[:, :, h_str:h_str+image_size, w_str:w_str+image_size]  # [1, 103, 128, 128]
+    train_lr_patch  = train_lr[:, :, h_str:h_str+image_size, w_str:w_str+image_size]   # [1, 103, 32, 32]
     # 重新从 train_ref patch 降采样生成 LR（相比 data_loader 里的预计算更精确）
-    train_lr  = F.interpolate(train_ref, scale_factor=1/(scale_ratio*1.0))        # [1, 103, 32, 32]
-    train_hr  = train_hr[:, :, h_str:h_str+image_size, w_str:w_str+image_size]   # [1, 5,  128, 128]
+    train_lr_patch  = F.interpolate(train_ref_patch, scale_factor=1/(scale_ratio*1.0)) # [1, 103, 32, 32]
+    train_hr_patch  = train_hr[:, :, h_str:h_str+image_size, w_str:w_str+image_size]   # [1, 5,  128, 128]
 
     model.train()
 
     # ------------------------------------------------------------------ #
     # 将数据移到 GPU                                                       #
     # ------------------------------------------------------------------ #
-    image_lr  = to_var(train_lr).detach()   # [1, 103, 32, 32]  低分辨率全波段
-    image_hr  = to_var(train_hr).detach()   # [1, 5,  128, 128] 高分辨率稀疏波段
-    image_ref = to_var(train_ref).detach()  # [1, 103, 128, 128] GT（目标图）
+    image_lr  = to_var(train_lr_patch).detach()   # [1, 103, 32, 32]  低分辨率全波段
+    image_hr  = to_var(train_hr_patch).detach()   # [1, 5,  128, 128] 高分辨率稀疏波段
+    image_ref = to_var(train_ref_patch).detach()  # [1, 103, 128, 128] GT（目标图）
 
     # ------------------------------------------------------------------ #
     # 前向传播                                                              #

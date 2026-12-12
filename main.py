@@ -49,6 +49,10 @@ def main():
     # 根据数据集名称设置对应的波段数量（各高光谱数据集波段数固定）
     if args.dataset == 'PaviaU':
       args.n_bands = 103
+    elif args.dataset == 'Houston':
+      args.n_bands = 144
+    elif args.dataset == 'Chikusei':
+      args.n_bands = 128
     elif args.dataset == 'Pavia':
       args.n_bands = 102
     elif args.dataset == 'Botswana':
@@ -68,7 +72,12 @@ def main():
     #    txt 文件：每个 epoch 追加写入 RMSE/PSNR/ERGAS/SAM                  #
     # ------------------------------------------------------------------ #
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    writer = SummaryWriter(f'./runs/{args.dataset}_{args.arch}_{timestamp}')
+    # [诊断开关] 设 DISABLE_TB=1 可跳过 TensorBoard，用于排查进程被周期性杀死的原因
+    if os.environ.get('DISABLE_TB'):
+        writer = None
+        print('[诊断] 已禁用 TensorBoard')
+    else:
+        writer = SummaryWriter(f'./runs/{args.dataset}_{args.arch}_{timestamp}')
     log_file = f'{args.dataset}_{args.arch}_metrics_{timestamp}.txt'
 
     # ------------------------------------------------------------------ #
@@ -127,18 +136,28 @@ def main():
     model_path = args.model_path.replace('dataset', args.dataset) \
                                 .replace('arch', args.arch) 
     if os.path.exists(model_path):
-        model.load_state_dict(torch.load(model_path), strict=False)
-        print ('Load the chekpoint of {}'.format(model_path))
-        # 加载预训练权重后立即评估一次，查看当前模型性能
-        recent_psnr = validate(test_list, 
-                                args.arch,
-                                model,
-                                0,
-                                args.n_epochs,
-                                writer=writer,
-                                dataset=args.arch,
-                                log_file=log_file)
-        print ('psnr: ', recent_psnr)
+        try:
+            model.load_state_dict(torch.load(model_path), strict=False)
+            loaded = True
+        except Exception as e:
+            # 权重文件可能因上次训练被中断（torch.save 写到一半）而损坏，
+            # 此时丢弃该文件从随机初始化重训，避免整个 run 直接崩溃退出。
+            print ('[WARN] 无法加载 {}: {}'.format(model_path, e))
+            print ('[WARN] 丢弃损坏的权重文件，从随机初始化开始训练')
+            os.remove(model_path)
+            loaded = False
+        if loaded:
+            print ('Load the chekpoint of {}'.format(model_path))
+            # 加载预训练权重后立即评估一次，查看当前模型性能
+            recent_psnr = validate(test_list,
+                                    args.arch,
+                                    model,
+                                    0,
+                                    args.n_epochs,
+                                    writer=writer,
+                                    dataset=args.arch,
+                                    log_file=log_file)
+            print ('psnr: ', recent_psnr)
 
     # 训练前评估初始性能，作为 best_psnr 基准
     best_psnr = 0
@@ -197,7 +216,8 @@ def main():
     print ('best_psnr: ', best_psnr)
     
     # 关闭 TensorBoard 写入器，确保数据刷盘
-    writer.close()
+    if writer is not None:
+        writer.close()
 
 if __name__ == '__main__':
     main()

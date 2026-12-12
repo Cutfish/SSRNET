@@ -40,6 +40,20 @@ def build_datasets(root, dataset, size, n_select_bands, scale_ratio):
         img = scio.loadmat(root + '/' + 'Pavia.mat')['pavia']*1.0
     elif dataset == 'PaviaU':
         img = scio.loadmat(root + '/' + 'PaviaU.mat')['paviaU']*1.0
+    elif dataset == 'Houston':
+        # Houston.mat 的变量名为 Houston_HSI（与 LGCT-三模块改进/data_loader.py:28 一致）
+        img = scio.loadmat(root + '/' + 'Houston.mat')['Houston_HSI']*1.0
+    elif dataset == 'Chikusei':
+        # Chikusei.mat 为 HDF5 格式，key='chikusei'，形状 (C,H,W)，需转置为 (H,W,C)
+        npz_path = root + '/' + 'Chikusei_sub.npz'
+        mat_path = root + '/' + 'Chikusei.mat'
+        if os.path.exists(npz_path):
+            img = np.load(npz_path)['chikusei']*1.0
+        elif os.path.exists(mat_path):
+            with h5py.File(mat_path, 'r') as f:
+                img = f['chikusei'][:].transpose(1, 2, 0).astype(np.float32)
+        else:
+            raise FileNotFoundError(f'No Chikusei data found at {root}')
     elif dataset == 'Botswana':
         img = scio.loadmat(root + '/' + 'Botswana.mat')['Botswana']*1.0
     elif dataset == 'KSC':
@@ -98,6 +112,7 @@ def build_datasets(root, dataset, size, n_select_bands, scale_ratio):
     test_ref = img_copy[w_str:w_end, h_str:h_end, :].copy()   # (128, 128, 103)
 
     # 低分辨率图：高斯模糊模拟传感器点扩散函数，再降采样
+    # [保留 SSRNET 原设定] 模糊核 (5,5), σ=2
     test_lr = cv2.GaussianBlur(test_ref, (5,5), 2)
     test_lr = cv2.resize(test_lr, (size//scale_ratio, size//scale_ratio))  # (32, 32, 103)
 
@@ -120,6 +135,7 @@ def build_datasets(root, dataset, size, n_select_bands, scale_ratio):
     train_ref = img                      # (608, 340, 103)
 
     # 低分辨率图：高斯模糊 + 降采样
+    # [保留 SSRNET 原设定] 模糊核 (5,5), σ=2
     train_lr = cv2.GaussianBlur(train_ref, (5,5), 2)
     train_lr = cv2.resize(train_lr, (train_lr.shape[1]//scale_ratio, train_lr.shape[0]//scale_ratio))
     # train_lr shape: (85, 152, 103)  注：cv2.resize 参数为 (W, H)

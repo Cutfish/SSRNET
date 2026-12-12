@@ -17,7 +17,8 @@ def args_parser():
 
     parser.add_argument('-root', type=str, default='./data')    
     parser.add_argument('-dataset', type=str, default='Botswana',
-                            choices=['PaviaU', 'Botswana', 'KSC', 'Urban', 'Pavia', 'IndianP', 'Washington'])    
+                            choices=['PaviaU', 'Houston', 'Chikusei', 'Botswana',
+                                     'KSC', 'Urban', 'Pavia', 'IndianP', 'Washington'])
     parser.add_argument('--scale_ratio', type=float, default=4)
     parser.add_argument('--n_bands', type=int, default=0)
     parser.add_argument('--n_select_bands', type=int, default=5)
